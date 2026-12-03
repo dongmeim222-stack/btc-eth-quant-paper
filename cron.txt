@@ -1,0 +1,10 @@
+# 每天 08:10（北京时间）跑一次模拟盘并推送微信
+# 云服务器（Ubuntu）安装：sudo apt update && sudo apt install -y python3 python3-pandas python3-numpy
+# 把 live_quant_repo 放到 /opt/live_quant_repo，然后 crontab -e 加下面两行（注意先把环境变量写进 /etc/quant.env）：
+
+# 0 8 * * * cd /opt/live_quant_repo && set -a && . /etc/quant.env && set +a && /usr/bin/python3 code/cloud_run_daily.py >> logs/daily.log 2>&1
+
+# /etc/quant.env 示例（Server酱，个人微信推送最简单）：
+# SERVERCHAN_KEY=SCTxxxxxxxxxxxxxxxx
+# PAGES_URL=https://your-domain-or-github-pages/
+# DATA_SOURCE=auto
