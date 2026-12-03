@@ -23,6 +23,7 @@ import argparse
 import json
 import os
 import shutil
+import subprocess
 import sys
 import urllib.parse
 import urllib.request
@@ -98,6 +99,31 @@ def push(title: str, markdown: str, dry_run: bool = False) -> str:
 
 
 # ---------------------------------------------------------------- 汇总
+
+
+# ---------------------------------------------------------------- 因子快照（只观测，存仓库供 5 周观察期积累）
+def try_factor_snapshot() -> bool:
+    """云端每日跑一次因子快照；部分数据源失败不影响主任务（因子内部逐项容错）。"""
+    script = os.path.join(ROOT, "code", "factor_snapshot.py")
+    if not os.path.exists(script):
+        print("[factor] 未找到 factor_snapshot.py，跳过")
+        return False
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    try:
+        r = subprocess.run([sys.executable, script], capture_output=True, timeout=300, env=env)
+        out = (r.stdout or b"").decode("utf-8", "replace")
+        err = (r.stderr or b"").decode("utf-8", "replace")
+        tail = out.strip().splitlines()[-4:]
+        for line in tail:
+            print("[factor] " + line)
+        if r.returncode != 0:
+            print("[factor] 快照退出码:", r.returncode, err[-300:])
+            return False
+        return True
+    except Exception as e:  # noqa: BLE001
+        print(f"[factor] 快照失败: {e}")
+        return False
+
 
 # ---------------------------------------------------------------- 日历提醒（可在电脑关机时经云端微信推送）
 def _load_reminder_cfg():
@@ -273,6 +299,9 @@ def main():
                        generated_at=summary["generated_at"],
                        last_cycle_utc=summary.get("last_cycle_utc"),
                        equity=summary.get("equity")), f, ensure_ascii=False, indent=1)
+
+    # 因子快照（只观测；写入 outputs/factors/，随每日 commit 回仓库，供 5 周观察期积累）
+    try_factor_snapshot()
 
     # 看板 → docs/index.html（GitHub Pages）
     dash = os.path.join(ROOT, "deliverables", "live_dashboard.html")
