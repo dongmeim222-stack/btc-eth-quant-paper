@@ -1,0 +1,3 @@
+﻿cycle_ts,timeframe,strategy,symbol,action,direction,ref_price,stop,tp,atr,note
+1796270400000,4h,S2,BTC,开空,-1,55911.0,58831.291065,,1170.352866,qty=0.1341 名义=7499.2U 杠杆=9x 风险=540.0U 成交参考=market
+1796270400000,4h,S2,ETH,开空,-1,1569.45,1660.989925,,36.678748,qty=4.7716 名义=7488.0U 杠杆=8x 风险=539.2U 成交参考=market
