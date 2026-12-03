@@ -5,6 +5,12 @@ on:
   schedule:
     - cron: "10 0 * * *"
   workflow_dispatch: {}     # 也可在 Actions 页面手动点一次
+  push:                     # 代码/工作流更新时自动跑一次（状态文件提交不会触发）
+    branches: [main]
+    paths:
+      - "code/**"
+      - ".github/workflows/**"
+      - "requirements.txt"
 
 permissions:
   contents: write           # 提交模拟盘状态回仓库
