@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from html import escape
 from typing import Dict, List, Optional
@@ -295,19 +296,32 @@ def build() -> str:
         card("模式 / 参数档", f"模拟盘 · {escape(str(state.get('profile',' — ')))}", "真实 OKX 行情 + 本地撮合"),
     ]
 
-    # ---- 持仓表
+    # ---- 持仓表（含开单名义价值/保证金/风险，方便按 U 换算）
     if positions:
         rows = []
         for k, p in positions.items():
             px = prices.get(p["symbol"], p.get("entry_price", 0))
+            qty = float(p.get("qty", 0) or 0)
+            entry = float(p.get("entry_price", 0) or 0)
+            lev = float(p.get("leverage", 0) or 0)
+            notional = qty * entry
+            margin = notional / lev if lev else 0.0
+            risk_amt = float(p.get("risk_amount", 0) or 0)
             upnl = (px - p["entry_price"]) * p["qty"] * p["direction"] if px else 0
+            tp = float(p.get("tp", 0) or 0)
+            tp_txt = _fmt(tp, 6) if tp else "移动止损"
             rows.append(f'''<tr><td>{escape(k)}</td><td>{escape(p["symbol"])}</td>
             <td class="{'up' if p['direction']>0 else 'down'}">{'多' if p['direction']>0 else '空'}</td>
-            <td>{_fmt(p['qty'],4)}</td><td>{_fmt(p['entry_price'],6)}</td><td>{_fmt(px,6)}</td>
-            <td>{_fmt(p['stop'],6)}</td><td>{_fmt(p['tp'],6)}</td>
-            <td class="{'up' if upnl>=0 else 'down'}">{upnl:+,.2f}</td><td>{_fmt(p.get('leverage',0),0)}x</td>
+            <td>{_fmt(qty,4)}</td><td>{_fmt(entry,6)}</td><td>{_fmt(px,6)}</td>
+            <td>{_fmt(p['stop'],6)}</td><td>{tp_txt}</td>
+            <td><b>{notional:,.0f}</b></td><td>{margin:,.0f}</td><td>{risk_amt:,.0f}</td>
+            <td class="{'up' if upnl>=0 else 'down'}">{upnl:+,.2f}</td><td>{_fmt(lev,0)}x</td>
             <td>{escape(str(p.get('entry_time',''))[:16])}</td></tr>''')
-        pos_html = '<table><thead><tr><th>仓位</th><th>币</th><th>方向</th><th>数量</th><th>开仓价</th><th>现价</th><th>止损</th><th>止盈</th><th>浮盈(U)</th><th>杠杆</th><th>开仓时间</th></tr></thead><tbody>' + "".join(rows) + '</tbody></table>'
+        pos_html = ('<table><thead><tr><th>仓位</th><th>币</th><th>方向</th><th>数量</th><th>开仓价</th><th>现价</th>'
+                    '<th>止损</th><th>止盈</th><th>开单名义(U)</th><th>保证金(U)</th><th>风险(U)</th>'
+                    '<th>浮盈(U)</th><th>杠杆</th><th>开仓时间</th></tr></thead><tbody>' + "".join(rows) + '</tbody></table>'
+                    '<div class="sub" style="margin-top:6px">名义价值 = 数量 × 开仓价；保证金 = 名义价值 ÷ 杠杆；风险 = 触发止损的亏损额。'
+                    '若只想看 BTC/ETH 的 U 敞口，直接看「开单名义(U)」列即可。</div>')
     else:
         pos_html = '<div class="empty">当前无持仓（等待信号）</div>'
 
@@ -371,6 +385,50 @@ def build() -> str:
         mkt_cards.append(f'''<div class="mkt"><div class="mkt-h"><b>{escape(s)}/USDT</b>
         <span class="{'up' if chg>=0 else 'down'}">{_fmt(px,2)} ({chg:+.2f}%)</span></div>
         {spark}<div class="mkt-f">资金费/8h：{fund:+.4f}% · 24h量：{_fmt(m.get('vol24h',0)/1e6,1)}M USDT</div></div>''')
+
+    # ---- 开单记录（含止盈止损；来自 signals.csv + 当前持仓状态）
+    def _sig_num(note, key):
+        m = re.search(key + r"=([0-9.,]+)", note)
+        return float(m.group(1).replace(",", "")) if m else None
+
+    if len(signals):
+        open_keys = set(positions.keys())
+        rows = []
+        for _, r in signals.tail(40).iloc[::-1].iterrows():
+            note = str(r.get("note", ""))
+            qty = _sig_num(note, "qty")
+            notional = _sig_num(note, "名义")
+            lev = _sig_num(note, "杠杆")
+            risk = _sig_num(note, "风险")
+            margin = notional / lev if (notional and lev) else None
+            ts = r.get("cycle_ts")
+            try:
+                tstr = datetime.fromtimestamp(int(ts) / 1000, CST).strftime("%Y-%m-%d %H:%M")
+            except Exception:
+                tstr = str(ts)
+            key = f"{r.get('strategy')}|{r.get('symbol')}"
+            status = "持仓中" if key in open_keys else "已结束/未成交"
+            tp = r.get("tp")
+            tp_txt = "移动止损" if (tp is None or str(tp) in ("", "nan")) else _fmt(float(tp), 6)
+            stop = r.get("stop")
+            stop_txt = "-" if (stop is None or str(stop) in ("", "nan")) else _fmt(float(stop), 6)
+            d = int(r.get("direction", 0) or 0)
+            rows.append(f'''<tr><td>{escape(tstr)}</td><td>{escape(str(r.get("timeframe","")))}</td>
+            <td>{escape(str(r.get("strategy","")))}</td><td>{escape(str(r.get("symbol","")))}</td>
+            <td class="{'up' if d>0 else 'down'}">{'多' if d>0 else '空'}</td>
+            <td>{_fmt(r.get("ref_price"),6)}</td><td>{stop_txt}</td><td>{tp_txt}</td>
+            <td>{(f"{qty:.4f}" if qty is not None else "-")}</td>
+            <td>{(f"{notional:,.0f}" if notional is not None else "-")}</td>
+            <td>{(f"{lev:.0f}x" if lev is not None else "-")}</td>
+            <td>{(f"{margin:,.0f}" if margin is not None else "-")}</td>
+            <td>{(f"{risk:,.0f}" if risk is not None else "-")}</td>
+            <td>{escape(status)}</td></tr>''')
+        orders_html = ('<table><thead><tr><th>开单时间</th><th>周期</th><th>策略</th><th>币</th><th>动作</th><th>开单价</th>'
+                       '<th>止损</th><th>止盈</th><th>数量</th><th>名义价值(U)</th><th>杠杆</th><th>保证金(U)</th><th>风险(U)</th><th>状态</th>'
+                       '</tr></thead><tbody>' + "".join(rows) + '</tbody></table>'
+                       '<div class="sub" style="margin-top:6px">记录每次开单的止盈止损与 U 口径仓位；已平仓明细见下方「最近已平仓交易」。止损=触发价，止盈显示「移动止损」表示按移动止损跟踪。</div>')
+    else:
+        orders_html = '<div class="empty">暂无开单记录（下一个信号后出现）</div>'
 
     # ---- 基准卡
     bt = ref.get("backtest", {})
@@ -489,6 +547,7 @@ td{{padding:6px 8px;border-bottom:1px solid #1c2333;white-space:nowrap}} tr:hove
 </div>
 <div class="panel"><h2>当前持仓（含浮盈）</h2>{pos_html}</div>
 <div class="panel"><h2>最新信号（每周期记录）</h2>{sig_html}</div>
+<div class="panel"><h2>开单记录（含止盈止损 · U 口径仓位）</h2>{orders_html}</div>
 <div class="panel"><h2>最近已平仓交易</h2>{trade_html}</div>
 <div class="panel"><h2>参考币种监测（BNB / OKB / SOL —— 仅参考趋势与策略信号，<b>不下单</b>）</h2>{watch_html}</div>
 {factor_html}
