@@ -163,11 +163,15 @@ def main():
     import paper_trader as PT
     from build_dashboard import build as build_dashboard
 
+    cycle_err = None
     if not args.dry_run:
         try:
             PT.run_cycle(verbose=False)
         except Exception as e:  # noqa: BLE001
-            print(f"[cloud] 模拟盘周期失败: {e}")
+            import traceback
+            cycle_err = f"{type(e).__name__}: {e}"
+            print(f"[cloud] ❌ 模拟盘周期失败: {cycle_err}")
+            traceback.print_exc()
         try:
             build_dashboard()
         except Exception as e:  # noqa: BLE001
@@ -191,8 +195,18 @@ def main():
         import pandas as pd
         sig_tail = pd.read_csv(sig_path).tail(5).to_dict(orient="records")
     summary = build_summary(state, eq, trades_count, sig_tail)
+    summary["cloud_cycle_ok"] = cycle_err is None
+    summary["data_sources"] = state.get("last_data_sources", [])
+    if cycle_err:
+        summary["anomalies"].insert(0, f"云端周期失败（数据未更新）：{cycle_err[:160]}")
     with open(SUMMARY_PATH, "w", encoding="utf-8") as f:
         json.dump(summary, f, ensure_ascii=False, indent=1)
+    with open(os.path.join(ROOT, "outputs", "paper", "cloud_health.json"), "w", encoding="utf-8") as f:
+        json.dump(dict(ok=cycle_err is None, error=cycle_err,
+                       data_sources=summary.get("data_sources", []),
+                       generated_at=summary["generated_at"],
+                       last_cycle_utc=summary.get("last_cycle_utc"),
+                       equity=summary.get("equity")), f, ensure_ascii=False, indent=1)
 
     # 看板 → docs/index.html（GitHub Pages）
     dash = os.path.join(ROOT, "deliverables", "live_dashboard.html")
