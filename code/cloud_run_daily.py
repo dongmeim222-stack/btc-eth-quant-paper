@@ -218,12 +218,32 @@ def render_markdown(s: dict) -> tuple:
     title = f"量化模拟盘日报 {d}｜权益 {s['equity']:,.0f}U（{s['chg_pct']:+.2f}%）"
     if s["anomalies"]:
         title = "⚠️ " + title
+    pos_lines = []
+    if s["positions"]:
+        for k, v in s["positions"].items():
+            qty = float(v.get("qty", 0) or 0)
+            entry = float(v.get("entry_price", 0) or 0)
+            lev = float(v.get("leverage", 0) or 1)
+            notional = qty * entry
+            margin = notional / lev if lev else 0.0
+            risk = float(v.get("risk_amount", 0) or 0)
+            stop = float(v.get("stop", 0) or 0)
+            tp = float(v.get("tp", 0) or 0)
+            d_txt = "多" if float(v.get("direction", 0) or 0) > 0 else "空"
+            pos_lines.append(
+                f"  · {k.replace('|', ' ')} {d_txt} {qty:.4f} @ {entry:,.2f}｜名义 {notional:,.0f}U"
+                f"｜保证金 {margin:,.0f}U｜风险 {risk:,.0f}U｜止损 {stop:,.4f}｜"
+                + (f"止盈 {tp:,.4f}" if tp else "移动止损"))
     lines = [f"**{d}（UTC+8）｜{s['cycle_count']} 个周期**",
              f"- 权益：**{s['equity']:,.2f} U**（较上次 {s['chg_pct']:+.2f}%）｜峰值回撤 {s['drawdown_pct']:.2f}%",
-             f"- 持仓：{s['n_positions']} 个" + (
-                 "（" + "；".join(f"{k} {'多' if v['direction']>0 else '空'} {v['qty']:.4f}" for k, v in s["positions"].items()) + "）"
-                 if s["positions"] else "（空仓）"),
-             f"- 子账户现金：4h {s['cash'].get('4h', 0):,.0f} / 1d {s['cash'].get('1d', 0):,.0f}"]
+             f"- 持仓：{s['n_positions']} 个" + ("" if s["positions"] else "（空仓）")]
+    if s["positions"]:
+        lines.extend(pos_lines)
+        tot_n = sum(float(v.get("qty", 0) or 0) * float(v.get("entry_price", 0) or 0) for v in s["positions"].values())
+        tot_m = sum(float(v.get("qty", 0) or 0) * float(v.get("entry_price", 0) or 0) / float(v.get("leverage", 0) or 1) for v in s["positions"].values())
+        tot_r = sum(float(v.get("risk_amount", 0) or 0) for v in s["positions"].values())
+        lines.append(f"  · 合计名义敞口 {tot_n:,.0f}U｜保证金 {tot_m:,.0f}U｜风险 {tot_r:,.0f}U")
+    lines.append(f"- 子账户现金：4h {s['cash'].get('4h', 0):,.0f} / 1d {s['cash'].get('1d', 0):,.0f}")
     if s.get("latest_signals"):
         lines.append("- 最近信号：")
         for r in s["latest_signals"][-5:]:
