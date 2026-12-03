@@ -51,6 +51,7 @@ PROFILE_NAME = os.environ.get("PAPER_PROFILE", "激进10%双币")
 INIT_SLEEVE = {"4h": 3000.0, "1d": 2000.0}
 SLIP_BPS = {"BTC": 1.0, "ETH": 1.0}
 SLEEVE_OF = {"S1": "4h", "S2": "4h", "S3": "1d", "S4": "1d"}
+LIVE_STRATEGIES = {"S2": "4h", "S4": "1d"}   # 回测选型：波段组（S2 波段突破 + S4 动量轮动）
 STRAT_OVERRIDES = {"S4": dict(top_n=1, total=2)}   # 双币：只做动量更强者
 FUNDING_8H_MS = 8 * 3600 * 1000
 
@@ -398,9 +399,8 @@ def _bars_for_engine(bars4: Dict[str, pd.DataFrame], bars1: Dict[str, pd.DataFra
 
 def _build_frames(bars4, bars1):
     frames = {}
-    for key in ("S1", "S2", "S3", "S4"):
+    for key, tf in LIVE_STRATEGIES.items():
         st = build_strategy(key, overrides=STRAT_OVERRIDES.get(key))
-        tf = S.SLEEVE_TIMEFRAMES[key]
         frames[key] = st.compute(bars4 if tf == "4h" else bars1)
     return frames
 
@@ -604,7 +604,7 @@ def run_cycle(verbose: bool = True) -> dict:
                                  stop="", tp="", atr="", note=f"信号离场（{ftype}）"))
 
     # 入场信号（按 4h / 1d 分别处理；已在持仓的不重复开）
-    for key, tf in (("S1", "4h"), ("S2", "4h"), ("S3", "1d"), ("S4", "1d")):
+    for key, tf in LIVE_STRATEGIES.items():
         for sym in LIVE_SYMBOLS:
             fr = frames[key].get(sym)
             if fr is None or not len(fr):

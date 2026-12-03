@@ -442,12 +442,12 @@ td{{padding:6px 8px;border-bottom:1px solid #1c2333;white-space:nowrap}} tr:hove
   <div class="panel"><h2>回测基准与参数</h2>{ref_html}</div>
   <div class="panel"><h2>模拟盘规则</h2>
     <table><tbody>
-    <tr><td>分仓</td><td>4h 子账户 3,000U（S1+S2）· 1d 子账户 2,000U（S3+S4）</td></tr>
+    <tr><td>分仓</td><td>4h 子账户 3,000U（<b>S2 波段突破</b>）· 1d 子账户 2,000U（<b>S4 动量轮动</b>）</td></tr>
     <tr><td>单笔风险</td><td>子账户权益 × 1% × risk_mult（激进档 2.8）</td></tr>
     <tr><td>执行规则</td><td>T 根收盘出信号 → <b>下一根 K 线开盘价成交</b>（与回测一致）；若开盘后 30 分钟内未运行则用市价兜底并在备注标注 market</td></tr>    <tr><td>定时节奏</td><td>每 4H 收盘后 5 分钟（UTC+8 00:05 / 04:05 / 08:05 / 12:05 / 16:05 / 20:05）</td></tr>
     <tr><td>止损/止盈</td><td>按 ATR 倍数；止损优先、移动止损按 bar 内高低点</td></tr>
     <tr><td>熔断</td><td>日亏 10% / 周亏 25% / 月回撤 45% 停止开新仓</td></tr>
-    <tr><td>标的</td><td><b>交易：仅 BTC、ETH</b>；参考监测：BNB、OKB、SOL（不开仓）</td></tr>
+    <tr><td>标的</td><td><b>交易：仅 BTC、ETH</b>；参考监测：BNB、OKB、SOL（不开仓）</td></tr><tr><td>策略</td><td>回测选型后的<b>波段组</b>：S2（4h 突破+时间止盈）+ S4（1d 双币动量轮动）；S1/S3 趋势组经对比后停止实盘（保留代码）</td></tr>
     </tbody></table></div>
 </div>
 <div class="panel foot">
