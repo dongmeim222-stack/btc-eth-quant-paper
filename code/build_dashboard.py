@@ -387,6 +387,59 @@ def build() -> str:
     <tr><td>最近 24 个月警示</td><td>{escape(str(bt.get('recent_warning','—')))}</td></tr>
     </tbody></table>'''
 
+    # ---- 因子面板（只观测，不参与下单；2026-12-03 起观察 5 周）
+    factor_html = ""
+    try:
+        import glob as _glob
+        _snaps = sorted(_glob.glob(os.path.join(ROOT, "outputs", "factors", "snapshot_*.json")))
+        if _snaps:
+            fac = _load_json(_snaps[-1], {})
+            comp = float(fac.get("composite", 0) or 0)
+            reg = fac.get("regime", {}) or {}
+            groups = fac.get("groups", {}) or {}
+            factors = fac.get("factors", []) or []
+            gcards = []
+            for gname, g in groups.items():
+                gs = float(g.get("score", 0) or 0)
+                gcards.append('<div class="card"><div class="k">' + escape(str(gname)) +
+                              '</div><div class="v ' + ("up" if gs >= 0 else "down") + '" style="font-size:18px">' +
+                              f"{gs:+.2f}" + '</div><div class="s">权重 ' + str(g.get("weight", "")) + '</div></div>')
+            grid = "".join(gcards)
+            top = sorted(factors, key=lambda x: -abs(float(x.get("weight", 0) or 0) * float(x.get("score", 0) or 0)))[:6]
+            rows = []
+            for t in top:
+                sc = float(t.get("score", 0) or 0)
+                det = t.get("detail") or {}
+                note = det.get("note") or det.get("source") or det.get("error") or ""
+                rows.append('<tr><td>' + escape(str(t.get("name"))) + '</td><td>' + str(t.get("weight", "")) +
+                            '</td><td class="' + ("up" if sc > 0 else "down") + '">' + f"{sc:+.1f}" +
+                            '</td><td>' + escape(str(note))[:36] + '</td></tr>')
+            generated = str(fac.get("generated_at", ""))[:16].replace("T", " ")
+            factor_html = (
+                '<div class="panel"><h2>因子面板（只观测 · 不影响下单 · 观察 5 周后接入风控与推送）</h2>'
+                '<div class="grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:12px">'
+                '<div class="card big"><div class="k">因子综合评分</div><div class="v ' +
+                ("up" if comp >= 0 else "down") + f'">{comp:+.3f}</div><div class="s">区间 -1 ~ +1</div></div>'
+                '<div class="card"><div class="k">市场状态</div><div class="v" style="font-size:18px">' +
+                escape(str(reg.get("state", "-"))) + '</div><div class="s">5 档风险状态</div></div>'
+                '<div class="card"><div class="k">建议风险系数</div><div class="v" style="font-size:18px">' +
+                str(reg.get("risk_multiplier", "-")) + '</div><div class="s">第二阶段才接入</div></div>'
+                '<div class="card"><div class="k">快照时间</div><div class="v" style="font-size:15px">' +
+                escape(generated) + '</div><div class="s">UTC+8 · 5 周后参与风控</div></div></div>'
+                '<div class="grid" style="grid-template-columns:repeat(6,1fr);margin-bottom:12px">' + grid + '</div>'
+                '<div class="row2"><div class="panel"><h2>影响最大的 6 个因子（|权重×分数|）</h2>'
+                '<table><thead><tr><th>因子</th><th>权重</th><th>分数</th><th>读数/备注</th></tr></thead><tbody>' +
+                "".join(rows) + '</tbody></table></div>'
+                '<div class="panel"><h2>说明</h2><div style="font-size:12px;line-height:1.7;color:#9aa4b2">'
+                '本面板来自 <code>code/factor_snapshot.py</code> 的每日因子快照（6 组 23 因子，权重合计 100）。<br/>'
+                '当前阶段：<b>只观测</b>，不修改策略参数、不影响任何下单。<br/>'
+                '2026-12-03 起观察 <b>5 周</b>（约 2027-01-07），届时按计划接入：<br/>'
+                '① 日报/看板推送因子面板；② 单笔风险 × 风险系数（下限 0.5）；③ FOMC/CPI/NFP 事件窗口闸门。<br/>'
+                '详见 <code>deliverables/因子研究报告.md</code>。</div></div></div>'
+                '<div class="sub">因子快照文件：outputs/factors/' + escape(os.path.basename(_snaps[-1])) + '</div></div>')
+    except Exception as e:  # noqa: BLE001
+        factor_html = '<div class="panel"><h2>因子面板</h2><div class="empty">因子快照暂不可用：' + escape(str(e)) + '</div></div>'
+
     html = f'''<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"/>
 <meta http-equiv="refresh" content="600"/>
@@ -438,6 +491,7 @@ td{{padding:6px 8px;border-bottom:1px solid #1c2333;white-space:nowrap}} tr:hove
 <div class="panel"><h2>最新信号（每周期记录）</h2>{sig_html}</div>
 <div class="panel"><h2>最近已平仓交易</h2>{trade_html}</div>
 <div class="panel"><h2>参考币种监测（BNB / OKB / SOL —— 仅参考趋势与策略信号，<b>不下单</b>）</h2>{watch_html}</div>
+{factor_html}
 <div class="row">
   <div class="panel"><h2>回测基准与参数</h2>{ref_html}</div>
   <div class="panel"><h2>模拟盘规则</h2>

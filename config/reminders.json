@@ -1,0 +1,21 @@
+{
+  "note": "云端每日任务会检查本文件：在 start~end 日期区间内（UTC+8），每个提醒最多推送 times 次（用 outputs/paper/reminders_state.json 记录），即使电脑关机也能到微信。",
+  "reminders": [
+    {
+      "id": "phase2_factor_integration",
+      "title": "因子观察满 5 周：开始第二阶段（因子接入风控+推送）",
+      "message": "2026-12-03 开始观测的 6 组 23 个因子已满 5 周（35 天）。按计划进入第二阶段：\\n① 日报/看板推送因子面板；\\n② 单笔风险 × 因子风险系数（下限 0.5、上限 1.2）；\\n③ FOMC/CPI/NFP 事件窗口闸门；\\n④ 先用 2018-2026 回测验证『因子风控叠加』对收益/回撤的影响，通过后再上线。\\n请打开 DeepSeek Harness 会话，让 agent 执行第二阶段接入。",
+      "start": "2027-01-07",
+      "end": "2027-01-08",
+      "times": 2
+    },
+    {
+      "id": "july_cme_onchain_subscription",
+      "title": "提醒：开通 CME 持仓 / 链上交易所净流数据",
+      "message": "按 2026-12-03 的计划：现在可以开通付费数据源，补全因子体系的 C4（交易所净流/链上）与 C5（CME 持仓/基差）。\\n参考渠道：Glassnode / CryptoQuant / CoinGlass / CME 官方数据，预算约 $30-50/月。\\n开通后把 API key 发给 agent，即可接入因子系统。",
+      "start": "2027-07-01",
+      "end": "2027-07-02",
+      "times": 2
+    }
+  ]
+}

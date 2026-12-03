@@ -34,6 +34,8 @@ sys.path.insert(0, os.path.join(ROOT, "config"))
 
 CST = timezone(timedelta(hours=8))
 SUMMARY_PATH = os.path.join(ROOT, "outputs", "paper", "daily_summary.json")
+REMINDERS_PATH = os.path.join(ROOT, "config", "reminders.json")
+REMINDERS_STATE = os.environ.get("REMINDER_STATE_PATH") or os.path.join(ROOT, "outputs", "paper", "reminders_state.json")
 
 
 # ---------------------------------------------------------------- 推送
@@ -96,6 +98,70 @@ def push(title: str, markdown: str, dry_run: bool = False) -> str:
 
 
 # ---------------------------------------------------------------- 汇总
+
+# ---------------------------------------------------------------- 日历提醒（可在电脑关机时经云端微信推送）
+def _load_reminder_cfg():
+    if not os.path.exists(REMINDERS_PATH):
+        return []
+    try:
+        with open(REMINDERS_PATH, "r", encoding="utf-8") as f:
+            return (json.load(f) or {}).get("reminders", []) or []
+    except Exception as e:  # noqa: BLE001
+        print(f"[reminder] 读取配置失败: {e}")
+        return []
+
+
+def _load_reminder_state():
+    if os.path.exists(REMINDERS_STATE):
+        try:
+            with open(REMINDERS_STATE, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return {"delivered": {}}
+
+
+def process_reminders(push_enabled: bool = True, dry_run: bool = False) -> int:
+    """检查今天（UTC+8）是否落在提醒窗口内，未达次数则推送并记录。返回本次推送条数。"""
+    cfg = _load_reminder_cfg()
+    if not cfg:
+        return 0
+    today_str = os.environ.get("REMINDER_TODAY", "").strip() or datetime.now(CST).date().isoformat()
+    state = _load_reminder_state()
+    delivered_map = state.setdefault("delivered", {})
+    sent = 0
+    changed = False
+    for r in cfg:
+        rid = r.get("id") or r.get("title") or "reminder"
+        start = r.get("start", "")
+        end = r.get("end", start)
+        times = int(r.get("times", 1))
+        if not start or not (start <= today_str <= end):
+            continue
+        delivered = delivered_map.setdefault(rid, [])
+        if len(delivered) >= times:
+            continue
+        title = "【提醒】" + str(r.get("title", rid))
+        body = f"**{r.get('title', rid)}**\n\n{r.get('message', '')}\n\n_自动提醒（第 {len(delivered)+1}/{times} 次，云端发送）_"
+        if push_enabled and not dry_run:
+            try:
+                push(title, body)
+                print(f"[reminder] 已推送：{rid}（第 {len(delivered)+1}/{times} 次）")
+            except Exception as e:  # noqa: BLE001
+                print(f"[reminder] 推送失败：{rid}: {e}")
+                continue
+        else:
+            print(f"[reminder] （不推送）{rid}：{r.get('title')}")
+        delivered.append(today_str)
+        delivered_map[rid] = delivered
+        sent += 1
+        changed = True
+    if changed:
+        os.makedirs(os.path.dirname(REMINDERS_STATE), exist_ok=True)
+        with open(REMINDERS_STATE, "w", encoding="utf-8") as f:
+            json.dump(state, f, ensure_ascii=False, indent=1)
+    return sent
+
 def build_summary(state: dict, eq_tail: list, trades_count: int, signals_tail: list) -> dict:
     equity = float(eq_tail[-1]["equity"]) if eq_tail else 5000.0
     prev = float(eq_tail[-2]["equity"]) if len(eq_tail) >= 2 else equity
@@ -225,6 +291,10 @@ def main():
             print("[push] 跳过推送（--no-push 或 SKIP_PUSH=1）")
     else:
         push(title, md)
+
+    # 日历提醒（5 周后因子接入、明年 7 月开通 CME/链上数据）——即使电脑关机也能经云端微信收到
+    push_enabled = not (args.dry_run or args.no_push or skip_push)
+    process_reminders(push_enabled=push_enabled, dry_run=args.dry_run)
     return summary
 
 
