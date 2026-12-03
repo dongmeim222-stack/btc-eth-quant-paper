@@ -1,0 +1,63 @@
+name: daily-quant-paper
+
+# 每天 00:10 UTC = 08:10 北京时间（日线 08:00 收盘之后 10 分钟）
+on:
+  schedule:
+    - cron: "10 0 * * *"
+  workflow_dispatch: {}     # 也可在 Actions 页面手动点一次
+
+permissions:
+  contents: write           # 提交模拟盘状态回仓库
+  pages: write              # 部署看板到 GitHub Pages
+  id-token: write
+
+concurrency:
+  group: daily-quant
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deps
+        run: pip install -r requirements.txt
+
+      - name: Run daily cycle + push WeChat
+        env:
+          DATA_SOURCE: auto                  # 优先 OKX，海外 IP 被限制时自动切 Gate.io
+          WECHAT_PUSH_CHANNEL: ${{ secrets.WECHAT_PUSH_CHANNEL }}
+          SERVERCHAN_KEY: ${{ secrets.SERVERCHAN_KEY }}
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+          WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+          PAGES_URL: ${{ vars.PAGES_URL }}
+        run: python code/cloud_run_daily.py
+
+      - name: Commit state & dashboard
+        run: |
+          git config user.name "dsh-quant-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: daily paper update $(date -u +%F)" || echo "no changes"
+          git push || echo "push skipped"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    needs: run
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
