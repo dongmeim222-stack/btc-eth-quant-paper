@@ -110,7 +110,8 @@ def okx_funding(symbols: List[str]) -> Dict[str, float]:
 
 
 GATE = "https://api.gateio.ws/api/v4"
-DATA_SOURCE = os.environ.get("DATA_SOURCE", "auto")   # auto|okx|gate
+DATA_SOURCE = os.environ.get("DATA_SOURCE", "auto")   # auto|okx|binance|gate
+_SOURCE_USED: set = set()
 
 
 def gate_get(path: str, params: str = "", retries: int = 2) -> object:
@@ -176,40 +177,122 @@ def gate_funding(symbols: List[str]) -> Dict[str, float]:
     return out
 
 
+def binance_candles(sym: str, bar: str, limit: int = 300) -> pd.DataFrame:
+    """Binance 公共数据 API（data-api.binance.vision）：美国机房通常可达，作为 OKX/Gate 的备用源。"""
+    interval = {"4H": "4h", "1D": "1d"}[bar]
+    url = (f"https://data-api.binance.vision/api/v3/klines?symbol={sym}USDT"
+           f"&interval={interval}&limit={limit}")
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        rows = json.loads(r.read().decode())
+    now = time.time() * 1000
+    out = []
+    for k in rows:
+        if int(k[6]) >= now:      # 只保留已收盘
+            continue
+        out.append(dict(ts=int(k[0]), open=float(k[1]), high=float(k[2]), low=float(k[3]),
+                        close=float(k[4]), volume=float(k[5]), quote_volume=float(k[7])))
+    df = pd.DataFrame(out)
+    if len(df):
+        df = df.drop_duplicates("ts").set_index("ts").sort_index()
+    return df
+
+
+def binance_tickers(symbols: List[str]) -> Dict[str, dict]:
+    out = {}
+    for s in symbols:
+        if s == "OKB":            # Binance 无 OKB
+            continue
+        url = f"https://data-api.binance.vision/api/v3/ticker/24hr?symbol={s}USDT"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            d = json.loads(r.read().decode())
+        last = float(d["lastPrice"])
+        open24 = last - float(d.get("priceChange") or 0)
+        out[s] = dict(last=last, open24h=open24, high24h=float(d["highPrice"]),
+                      low24h=float(d["lowPrice"]), vol24h_usd=float(d.get("quoteVolume") or 0),
+                      ts=int(time.time() * 1000))
+    return out
+
+
 def market_candles(sym: str, bar: str, limit: int = 300) -> pd.DataFrame:
-    """统一行情入口：优先 OKX（沙箱/本机可用），失败自动切 Gate（海外云主机兜底）。"""
-    if DATA_SOURCE != "gate":
+    """统一行情入口：OKX → Binance 公共数据 → Gate（任一可用即可，记录实际数据源）。"""
+    order = []
+    if DATA_SOURCE in ("auto", "okx"):
+        order.append("okx")
+    if sym != "OKB" and DATA_SOURCE in ("auto", "binance"):
+        order.append("binance")
+    if DATA_SOURCE in ("auto", "gate"):
+        order.append("gate")
+    errs = []
+    for src in order:
         try:
-            return okx_candles(sym, bar, limit)
+            if src == "okx":
+                df = okx_candles(sym, bar, limit)
+            elif src == "binance":
+                df = binance_candles(sym, bar, limit)
+            else:
+                df = gate_candles(sym, bar, limit)
+            if df is not None and len(df) >= 60:
+                _SOURCE_USED.add(src)
+                if src != "okx":
+                    print(f"[info] {sym} {bar} 使用备用数据源 {src}")
+                return df
+            errs.append(f"{src}: rows={0 if df is None else len(df)}")
         except Exception as e:  # noqa: BLE001
-            if DATA_SOURCE == "okx":
-                raise
-            print(f"[warn] OKX {sym} {bar} 失败，切换 Gate: {e}")
-    return gate_candles(sym, bar, limit)
+            errs.append(f"{src}: {e}")
+    raise RuntimeError(f"{sym} {bar} 所有数据源失败: " + "; ".join(str(x) for x in errs))
 
 
 def market_tickers(symbols: List[str]) -> Dict[str, dict]:
-    if DATA_SOURCE != "gate":
+    out: Dict[str, dict] = {}
+    if DATA_SOURCE in ("auto", "okx"):
         try:
-            t = okx_tickers(symbols)
-            if len(t) == len(symbols):
-                return t
+            out.update(okx_tickers(symbols))
+            _SOURCE_USED.add("okx")
         except Exception as e:  # noqa: BLE001
-            if DATA_SOURCE == "okx":
-                raise
-            print(f"[warn] OKX tickers 失败，切换 Gate: {e}")
-    return gate_tickers(symbols)
+            print(f"[warn] OKX tickers 失败: {e}")
+    missing = [s for s in symbols if s not in out]
+    if missing and DATA_SOURCE in ("auto", "binance"):
+        try:
+            b = binance_tickers(missing)
+            out.update(b)
+            if b:
+                _SOURCE_USED.add("binance")
+        except Exception as e:  # noqa: BLE001
+            print(f"[warn] Binance tickers 失败: {e}")
+    missing = [s for s in symbols if s not in out]
+    if missing and DATA_SOURCE in ("auto", "gate"):
+        try:
+            g = gate_tickers(missing)
+            out.update(g)
+            if g:
+                _SOURCE_USED.add("gate")
+        except Exception as e:  # noqa: BLE001
+            print(f"[warn] Gate tickers 失败: {e}")
+    return out
 
 
 def market_funding(symbols: List[str]) -> Dict[str, float]:
-    if DATA_SOURCE != "gate":
+    out: Dict[str, float] = {}
+    if DATA_SOURCE in ("auto", "okx"):
         try:
-            return okx_funding(symbols)
+            out.update(okx_funding(symbols))
+            _SOURCE_USED.add("okx")
         except Exception as e:  # noqa: BLE001
-            if DATA_SOURCE == "okx":
-                raise
-            print(f"[warn] OKX funding 失败，切换 Gate: {e}")
-    return gate_funding(symbols)
+            print(f"[warn] OKX funding 失败: {e}")
+    missing = [s for s in symbols if s not in out]
+    if missing and DATA_SOURCE in ("auto", "gate"):
+        try:
+            g = gate_funding(missing)
+            out.update(g)
+            if g:
+                _SOURCE_USED.add("gate")
+        except Exception as e:  # noqa: BLE001
+            print(f"[warn] Gate funding 失败: {e}")
+    for s in symbols:
+        out.setdefault(s, 0.0)
+    return out
 
 
 def okx_forming_open(sym: str, bar: str) -> Optional[tuple]:
@@ -419,9 +502,20 @@ def run_cycle(verbose: bool = True) -> dict:
     tickers = market_tickers(ALL_SYMBOLS)
     funding = market_funding(LIVE_SYMBOLS)
     funding_watch = market_funding(WATCH_SYMBOLS)
+    now_ms = int(pd.Timestamp.now("UTC").timestamp() * 1000)
+    for s in LIVE_SYMBOLS:
+        if s not in tickers:
+            lm = state.get("last_market", {}).get(s, {})
+            if lm.get("price"):
+                tickers[s] = dict(last=lm["price"], open24h=lm["price"], high24h=lm["price"],
+                                  low24h=lm["price"], vol24h_usd=0, ts=now_ms)
+                print(f"[warn] {s} 实时行情不可用，沿用上次价格 {lm['price']}")
+            else:
+                raise RuntimeError(f"{s} 行情不可用（所有数据源失败）")
     prices = {s: t["last"] for s, t in tickers.items()}
     state["last_market"] = {s: dict(price=tickers[s]["last"], chg24=(tickers[s]["last"] / tickers[s]["open24h"] - 1) * 100,
                                     funding_8h=funding.get(s, 0.0), ts=tickers[s]["ts"]) for s in LIVE_SYMBOLS}
+    state["last_data_sources"] = sorted(_SOURCE_USED)
 
     # 2.1) 参考币种（仅参考，不开仓）：拉 K 线 → 趋势状态 + 策略参考信号
     try:
