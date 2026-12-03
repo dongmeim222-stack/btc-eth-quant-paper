@@ -36,7 +36,8 @@ jobs:
 
       - name: Run daily cycle + push WeChat
         env:
-          DATA_SOURCE: auto                  # 优先 OKX，海外 IP 被限制时自动切 Gate.io
+          DATA_SOURCE: auto                  # OKX → Binance 公共数据 → Gate 自动容错
+          SKIP_PUSH: ${{ github.event_name == 'push' && '1' || '0' }}   # 代码更新触发的测试运行不推微信
           WECHAT_PUSH_CHANNEL: ${{ secrets.WECHAT_PUSH_CHANNEL }}
           SERVERCHAN_KEY: ${{ secrets.SERVERCHAN_KEY }}
           PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}

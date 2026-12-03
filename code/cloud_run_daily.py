@@ -217,11 +217,12 @@ def main():
     title, md = render_markdown(summary)
     print(title)
     print(md)
-    if args.dry_run or args.no_push:
+    skip_push = os.environ.get("SKIP_PUSH", "") in ("1", "true", "True")
+    if args.dry_run or args.no_push or skip_push:
         if args.dry_run:
             push("（dry-run）" + title, md, dry_run=True)
         else:
-            print("[push] --no-push 跳过推送")
+            print("[push] 跳过推送（--no-push 或 SKIP_PUSH=1）")
     else:
         push(title, md)
     return summary
