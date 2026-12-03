@@ -27,6 +27,14 @@ PAPER = os.path.join(ROOT, "outputs", "paper")
 OUT = os.path.join(ROOT, "deliverables", "live_dashboard.html")
 CST = timezone(timedelta(hours=8))
 
+EXIT_PLAN = {
+    "S1": "止损3ATR / 移动止损5ATR",
+    "S2": "止损2.5ATR / 时间止盈24根(4天) / 跌破EMA20离场",
+    "S3": "止损3ATR / 移动止损5ATR",
+    "S4": "止损3.5ATR / 移动止损8ATR / 动量轮出",
+}
+TP_TXT = {"S1": "移动止损", "S2": "时间止盈(4天)", "S3": "移动止损", "S4": "移动止损(8ATR)"}
+
 COLORS = dict(up="#e5484d", down="#2f9e6e", blue="#3b82f6", gray="#8b949e",
               bg="#0f1420", panel="#171e2e", line="#252d40", text="#e6edf3", muted="#9aa4b2")
 
@@ -309,16 +317,27 @@ def build() -> str:
             risk_amt = float(p.get("risk_amount", 0) or 0)
             upnl = (px - p["entry_price"]) * p["qty"] * p["direction"] if px else 0
             tp = float(p.get("tp", 0) or 0)
-            tp_txt = _fmt(tp, 6) if tp else "移动止损"
+            strat = str(p.get("strategy", ""))
+            hold_max = int(p.get("hold_max", 0) or 0)
+            bars_held = int(p.get("bars_held", 0) or 0)
+            if tp:
+                tp_txt = _fmt(tp, 6)
+            elif strat == "S2" and hold_max:
+                tp_txt = f"时间止盈(剩{max(hold_max - bars_held, 0)}根)"
+            elif float(p.get("trail_dist", 0) or 0) > 0:
+                tp_txt = "移动止损"
+            else:
+                tp_txt = TP_TXT.get(strat, "—")
+            exit_plan = EXIT_PLAN.get(strat, "—")
             rows.append(f'''<tr><td>{escape(k)}</td><td>{escape(p["symbol"])}</td>
             <td class="{'up' if p['direction']>0 else 'down'}">{'多' if p['direction']>0 else '空'}</td>
             <td>{_fmt(qty,4)}</td><td>{_fmt(entry,6)}</td><td>{_fmt(px,6)}</td>
-            <td>{_fmt(p['stop'],6)}</td><td>{tp_txt}</td>
+            <td>{_fmt(p['stop'],6)}</td><td>{tp_txt}</td><td class="sub">{escape(exit_plan)}</td>
             <td><b>{notional:,.0f}</b></td><td>{margin:,.0f}</td><td>{risk_amt:,.0f}</td>
             <td class="{'up' if upnl>=0 else 'down'}">{upnl:+,.2f}</td><td>{_fmt(lev,0)}x</td>
             <td>{escape(str(p.get('entry_time',''))[:16])}</td></tr>''')
         pos_html = ('<table><thead><tr><th>仓位</th><th>币</th><th>方向</th><th>数量</th><th>开仓价</th><th>现价</th>'
-                    '<th>止损</th><th>止盈</th><th>开单名义(U)</th><th>保证金(U)</th><th>风险(U)</th>'
+                    '<th>止损</th><th>止盈</th><th>离场规则</th><th>开单名义(U)</th><th>保证金(U)</th><th>风险(U)</th>'
                     '<th>浮盈(U)</th><th>杠杆</th><th>开仓时间</th></tr></thead><tbody>' + "".join(rows) + '</tbody></table>'
                     '<div class="sub" style="margin-top:6px">名义价值 = 数量 × 开仓价；保证金 = 名义价值 ÷ 杠杆；风险 = 触发止损的亏损额。'
                     '若只想看 BTC/ETH 的 U 敞口，直接看「开单名义(U)」列即可。</div>')
@@ -409,7 +428,8 @@ def build() -> str:
             key = f"{r.get('strategy')}|{r.get('symbol')}"
             status = "持仓中" if key in open_keys else "已结束/未成交"
             tp = r.get("tp")
-            tp_txt = "移动止损" if (tp is None or str(tp) in ("", "nan")) else _fmt(float(tp), 6)
+            strat_r = str(r.get("strategy", ""))
+            tp_txt = TP_TXT.get(strat_r, "移动止损") if (tp is None or str(tp) in ("", "nan")) else _fmt(float(tp), 6)
             stop = r.get("stop")
             stop_txt = "-" if (stop is None or str(stop) in ("", "nan")) else _fmt(float(stop), 6)
             d = int(r.get("direction", 0) or 0)
@@ -426,7 +446,7 @@ def build() -> str:
         orders_html = ('<table><thead><tr><th>开单时间</th><th>周期</th><th>策略</th><th>币</th><th>动作</th><th>开单价</th>'
                        '<th>止损</th><th>止盈</th><th>数量</th><th>名义价值(U)</th><th>杠杆</th><th>保证金(U)</th><th>风险(U)</th><th>状态</th>'
                        '</tr></thead><tbody>' + "".join(rows) + '</tbody></table>'
-                       '<div class="sub" style="margin-top:6px">记录每次开单的止盈止损与 U 口径仓位；已平仓明细见下方「最近已平仓交易」。止损=触发价，止盈显示「移动止损」表示按移动止损跟踪。</div>')
+                       '<div class="sub" style="margin-top:6px">记录每次开单的止盈止损与 U 口径仓位；已平仓明细见下方「最近已平仓交易」。止损=触发价，止盈列显示各策略的实际离场方式（S2 时间止盈/EMA20 离场，S4 移动止损/动量轮出）。</div>')
     else:
         orders_html = '<div class="empty">暂无开单记录（下一个信号后出现）</div>'
 

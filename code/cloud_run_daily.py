@@ -35,6 +35,13 @@ sys.path.insert(0, os.path.join(ROOT, "config"))
 
 CST = timezone(timedelta(hours=8))
 SUMMARY_PATH = os.path.join(ROOT, "outputs", "paper", "daily_summary.json")
+EXIT_PLAN = {
+    "S1": "止损3ATR / 移动止损5ATR",
+    "S2": "止损2.5ATR / 时间止盈24根(4天) / 跌破EMA20离场",
+    "S3": "止损3ATR / 移动止损5ATR",
+    "S4": "止损3.5ATR / 移动止损8ATR / 动量轮出",
+}
+TP_TXT = {"S1": "移动止损", "S2": "时间止盈(4天)", "S3": "移动止损", "S4": "移动止损(8ATR)"}
 REMINDERS_PATH = os.path.join(ROOT, "config", "reminders.json")
 REMINDERS_STATE = os.environ.get("REMINDER_STATE_PATH") or os.path.join(ROOT, "outputs", "paper", "reminders_state.json")
 
@@ -230,10 +237,19 @@ def render_markdown(s: dict) -> tuple:
             stop = float(v.get("stop", 0) or 0)
             tp = float(v.get("tp", 0) or 0)
             d_txt = "多" if float(v.get("direction", 0) or 0) > 0 else "空"
+            strat = str(v.get("strategy", ""))
+            hold_max = int(v.get("hold_max", 0) or 0)
+            bars_held = int(v.get("bars_held", 0) or 0)
+            if tp:
+                tp_txt = f"固定止盈 {tp:,.4f}"
+            elif strat == "S2" and hold_max:
+                tp_txt = f"时间止盈(剩{max(hold_max - bars_held, 0)}根/4天)"
+            else:
+                tp_txt = TP_TXT.get(strat, "移动止损")
             pos_lines.append(
                 f"  · {k.replace('|', ' ')} {d_txt} {qty:.4f} @ {entry:,.2f}｜名义 {notional:,.0f}U"
-                f"｜保证金 {margin:,.0f}U｜风险 {risk:,.0f}U｜止损 {stop:,.4f}｜"
-                + (f"止盈 {tp:,.4f}" if tp else "移动止损"))
+                f"｜保证金 {margin:,.0f}U｜风险 {risk:,.0f}U｜止损 {stop:,.4f}｜{tp_txt}"
+                f"｜离场：{EXIT_PLAN.get(strat, '—')}")
     lines = [f"**{d}（UTC+8）｜{s['cycle_count']} 个周期**",
              f"- 权益：**{s['equity']:,.2f} U**（较上次 {s['chg_pct']:+.2f}%）｜峰值回撤 {s['drawdown_pct']:.2f}%",
              f"- 持仓：{s['n_positions']} 个" + ("" if s["positions"] else "（空仓）")]
