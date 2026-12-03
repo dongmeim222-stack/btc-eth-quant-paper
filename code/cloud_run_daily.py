@@ -1,0 +1,217 @@
+"""云端每日任务：跑一轮模拟盘 + 重建看板 + 推送到微信（Server酱 / PushPlus / 企业微信机器人 / 通用 Webhook）。
+
+设计为在 GitHub Actions 或任意云主机（cron）上运行，每天一次。
+数据源：优先 OKX 公共 API，失败自动切 Gate.io（用 crypto 数据海外可达性更好）；可用环境变量 DATA_SOURCE=okx|gate|auto 强制。
+
+环境变量（全部可选，不配则不推送）：
+  WECHAT_PUSH_CHANNEL = serverchan | pushplus | wecom | webhook   （默认自动探测：有哪个 key 用哪个）
+  SERVERCHAN_KEY      = Server酱 SendKey（个人微信推送，最简单，推荐）
+  PUSHPLUS_TOKEN      = PushPlus token（微信公众号推送）
+  WECOM_WEBHOOK       = 企业微信群机器人 webhook（企业微信/微信插件可收）
+  WEBHOOK_URL         = 任意接收 JSON 的 webhook（自建/其他）
+  PAGES_URL           = 云端看板地址（如 https://<user>.github.io/<repo>/），会附在推送里
+  DATA_SOURCE         = auto（默认）| okx | gate
+
+用法：
+  python code/cloud_run_daily.py                 # 跑周期 + 看板 + 推送
+  python code/cloud_run_daily.py --no-push       # 只跑不推
+  python code/cloud_run_daily.py --dry-run       # 不跑交易、只打印将要推送的内容
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import sys
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "code"))
+sys.path.insert(0, os.path.join(ROOT, "config"))
+
+CST = timezone(timedelta(hours=8))
+SUMMARY_PATH = os.path.join(ROOT, "outputs", "paper", "daily_summary.json")
+
+
+# ---------------------------------------------------------------- 推送
+def _post_json(url: str, payload: dict) -> str:
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.read().decode()
+
+
+def _post_form(url: str, data: dict) -> str:
+    body = urllib.parse.urlencode(data).encode()
+    req = urllib.request.Request(url, data=body,
+                                 headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.read().decode()
+
+
+def detect_channel() -> str:
+    ch = os.environ.get("WECHAT_PUSH_CHANNEL", "").strip().lower()
+    if ch:
+        return ch
+    if os.environ.get("SERVERCHAN_KEY"):
+        return "serverchan"
+    if os.environ.get("PUSHPLUS_TOKEN"):
+        return "pushplus"
+    if os.environ.get("WECOM_WEBHOOK"):
+        return "wecom"
+    if os.environ.get("WEBHOOK_URL"):
+        return "webhook"
+    return ""
+
+
+def push(title: str, markdown: str, dry_run: bool = False) -> str:
+    ch = detect_channel()
+    if not ch:
+        print("[push] 未配置推送渠道（SERVERCHAN_KEY / PUSHPLUS_TOKEN / WECOM_WEBHOOK / WEBHOOK_URL），跳过推送")
+        return "skipped"
+    if dry_run:
+        print(f"[push][dry-run] channel={ch}\n--- {title} ---\n{markdown}")
+        return "dry-run"
+    try:
+        if ch == "serverchan":
+            key = os.environ["SERVERCHAN_KEY"]
+            r = _post_form(f"https://sctapi.ftqq.com/{key}.send", {"title": title, "desp": markdown})
+        elif ch == "pushplus":
+            r = _post_json("https://www.pushplus.plus/send", {
+                "token": os.environ["PUSHPLUS_TOKEN"], "title": title,
+                "content": markdown, "template": "markdown"})
+        elif ch == "wecom":
+            r = _post_json(os.environ["WECOM_WEBHOOK"], {
+                "msgtype": "markdown", "markdown": {"content": f"**{title}**\n{markdown}"}})
+        else:
+            r = _post_json(os.environ["WEBHOOK_URL"], {"title": title, "content": markdown})
+        print(f"[push] {ch} 已发送: {r[:120]}")
+        return "ok"
+    except Exception as e:  # noqa: BLE001
+        print(f"[push] 发送失败({ch}): {e}")
+        return f"fail: {e}"
+
+
+# ---------------------------------------------------------------- 汇总
+def build_summary(state: dict, eq_tail: list, trades_count: int, signals_tail: list) -> dict:
+    equity = float(eq_tail[-1]["equity"]) if eq_tail else 5000.0
+    prev = float(eq_tail[-2]["equity"]) if len(eq_tail) >= 2 else equity
+    peak = float(state.get("peak_equity") or equity)
+    dd = equity / peak - 1.0 if peak else 0.0
+    chg = equity / prev - 1.0 if prev else 0.0
+    positions = state.get("positions", {})
+    watch = state.get("watch", [])
+    anomalies = []
+    if abs(chg) > 0.30:
+        anomalies.append(f"单周期权益变动 {chg:+.1%}")
+    if dd < -0.40:
+        anomalies.append(f"权益回撤 {dd:.1%}（>40%）")
+    if chg < -0.10:
+        anomalies.append(f"单周期亏损 {chg:.1%}（>10%）")
+    last_cycle = state.get("last_cycle_utc")
+    return dict(generated_at=datetime.now(CST).isoformat(timespec="seconds"),
+                last_cycle_utc=last_cycle, cycle_count=state.get("cycle_count", 0),
+                equity=round(equity, 2), equity_prev=round(prev, 2), chg_pct=round(chg * 100, 3),
+                peak=round(peak, 2), drawdown_pct=round(dd * 100, 2),
+                cash=state.get("cash", {}), positions=positions,
+                n_positions=len(positions), trades_total=trades_count,
+                watch=watch, latest_signals=signals_tail, anomalies=anomalies)
+
+
+def render_markdown(s: dict) -> tuple:
+    d = s["generated_at"][:16].replace("T", " ")
+    title = f"量化模拟盘日报 {d}｜权益 {s['equity']:,.0f}U（{s['chg_pct']:+.2f}%）"
+    if s["anomalies"]:
+        title = "⚠️ " + title
+    lines = [f"**{d}（UTC+8）｜{s['cycle_count']} 个周期**",
+             f"- 权益：**{s['equity']:,.2f} U**（较上次 {s['chg_pct']:+.2f}%）｜峰值回撤 {s['drawdown_pct']:.2f}%",
+             f"- 持仓：{s['n_positions']} 个" + (
+                 "（" + "；".join(f"{k} {'多' if v['direction']>0 else '空'} {v['qty']:.4f}" for k, v in s["positions"].items()) + "）"
+                 if s["positions"] else "（空仓）"),
+             f"- 子账户现金：4h {s['cash'].get('4h', 0):,.0f} / 1d {s['cash'].get('1d', 0):,.0f}"]
+    if s.get("latest_signals"):
+        lines.append("- 最近信号：")
+        for r in s["latest_signals"][-5:]:
+            lines.append(f"  · {r.get('timeframe','')} {r.get('strategy','')} {r.get('symbol','')} {r.get('action','')} {('@'+str(r.get('ref_price',''))) if r.get('ref_price') else ''}")
+    if s.get("watch"):
+        lines.append("- 参考币种（不下单）：")
+        for w in s["watch"]:
+            lines.append(f"  · {w['symbol']} {w['price']} ({w['chg24_pct']:+.2f}%) 4H {w['state_4h']} / 1D {w['state_1d']} 信号 {w['signal']}")
+    if s["anomalies"]:
+        lines.append("- ⚠️ 异常：" + "；".join(s["anomalies"]))
+    pages = os.environ.get("PAGES_URL", "").strip()
+    if pages:
+        lines.append(f"- 看板：{pages}")
+    lines.append("_模拟盘自动日报，不构成投资建议。_")
+    return title, "\n".join(lines)
+
+
+# ---------------------------------------------------------------- 主流程
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--no-push", action="store_true")
+    ap.add_argument("--dry-run", action="store_true", help="不跑交易，只打印推送内容")
+    args = ap.parse_args()
+
+    os.makedirs(os.path.join(ROOT, "outputs", "paper"), exist_ok=True)
+    os.makedirs(os.path.join(ROOT, "deliverables"), exist_ok=True)
+    os.makedirs(os.path.join(ROOT, "docs"), exist_ok=True)
+
+    import paper_trader as PT
+    from build_dashboard import build as build_dashboard
+
+    if not args.dry_run:
+        try:
+            PT.run_cycle(verbose=False)
+        except Exception as e:  # noqa: BLE001
+            print(f"[cloud] 模拟盘周期失败: {e}")
+        try:
+            build_dashboard()
+        except Exception as e:  # noqa: BLE001
+            print(f"[cloud] 看板生成失败: {e}")
+
+    # 汇总
+    state = PT.load_state() if not args.dry_run else json.load(open(os.path.join(ROOT, "outputs", "paper", "state.json"), encoding="utf-8"))
+    eq = []
+    eq_path = os.path.join(ROOT, "outputs", "paper", "equity.csv")
+    if os.path.exists(eq_path):
+        import pandas as pd
+        eq = pd.read_csv(eq_path).to_dict(orient="records")
+    trades_count = 0
+    tr_path = os.path.join(ROOT, "outputs", "paper", "trades.csv")
+    if os.path.exists(tr_path):
+        import pandas as pd
+        trades_count = len(pd.read_csv(tr_path))
+    sig_tail = []
+    sig_path = os.path.join(ROOT, "outputs", "paper", "signals.csv")
+    if os.path.exists(sig_path):
+        import pandas as pd
+        sig_tail = pd.read_csv(sig_path).tail(5).to_dict(orient="records")
+    summary = build_summary(state, eq, trades_count, sig_tail)
+    with open(SUMMARY_PATH, "w", encoding="utf-8") as f:
+        json.dump(summary, f, ensure_ascii=False, indent=1)
+
+    # 看板 → docs/index.html（GitHub Pages）
+    dash = os.path.join(ROOT, "deliverables", "live_dashboard.html")
+    if os.path.exists(dash):
+        shutil.copyfile(dash, os.path.join(ROOT, "docs", "index.html"))
+        print("[cloud] docs/index.html 已更新")
+
+    title, md = render_markdown(summary)
+    print(title)
+    print(md)
+    if args.dry_run or args.no_push:
+        if args.dry_run:
+            push("（dry-run）" + title, md, dry_run=True)
+        else:
+            print("[push] --no-push 跳过推送")
+    else:
+        push(title, md)
+    return summary
+
+
+if __name__ == "__main__":
+    main()
