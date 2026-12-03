@@ -31,3 +31,14 @@ python code/cloud_run_daily.py             # 跑周期 + 看板 + 推送
 
 ## 免责声明
 模拟盘/回测数据，不构成投资建议；策略为高风险档，历史最大回撤 -74%。
+
+
+## 日历提醒（config/reminders.json）
+
+云端每日任务除推送模拟盘日报外，还会检查 `config/reminders.json`：在 `start ~ end`（UTC+8）区间内，每个提醒最多推送 `times` 次，使用 `outputs/paper/reminders_state.json` 记录已发送次数（该文件会随每日 commit 回仓库）。即使你的电脑关机，提醒也会通过 GitHub Actions + 微信（Server酱）送达。
+
+内置提醒：
+- 2027-01-07 ~ 01-08：因子观察满 5 周 → 开始第二阶段（因子接入风控+推送），共 2 次；
+- 2027-07-01 ~ 07-02：开通 CME 持仓 / 链上交易所净流数据，共 2 次。
+
+修改提醒：编辑 `config/reminders.json` 的 `start/end/times/message` 后 commit 即可。
