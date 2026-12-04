@@ -1,11 +1,19 @@
 name: daily-quant-paper
 
-# 每天 00:10 UTC = 08:10 北京时间（日线 08:00 收盘之后 10 分钟）
+# 每天 08:10 / 08:40 / 09:10（北京时间）三个冗余时点触发：GitHub 定时任务可能延迟或丢弃，
+# 脚本内部按日期去重，同一天只推送一次微信日报（首成功即记录）。
 on:
   schedule:
     - cron: "10 0 * * *"
-  workflow_dispatch: {}     # 也可在 Actions 页面手动点一次
-  push:                     # 代码/工作流更新时自动跑一次（状态文件提交不会触发）
+    - cron: "40 0 * * *"
+    - cron: "10 1 * * *"
+  workflow_dispatch:
+    inputs:
+      force_push:
+        description: "强制推送微信（默认 false；去重时用）"
+        required: false
+        default: "false"
+  push:                     # 代码/工作流更新时自动跑一次（状态文件提交不会触发；不推微信）
     branches: [main]
     paths:
       - "code/**"
@@ -38,6 +46,8 @@ jobs:
         env:
           DATA_SOURCE: auto                  # OKX → Binance 公共数据 → Gate 自动容错
           SKIP_PUSH: ${{ github.event_name == 'push' && '1' || '0' }}   # 代码更新触发的测试运行不推微信
+          FORCE_PUSH: ${{ github.event.inputs.force_push || 'false' }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
           WECHAT_PUSH_CHANNEL: ${{ secrets.WECHAT_PUSH_CHANNEL }}
           SERVERCHAN_KEY: ${{ secrets.SERVERCHAN_KEY }}
           PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
@@ -45,6 +55,13 @@ jobs:
           WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
           PAGES_URL: ${{ vars.PAGES_URL }}
         run: python code/cloud_run_daily.py
+
+      - name: Show push status
+        if: always()
+        run: |
+          echo "event=${{ github.event_name }} day=$(TZ=Asia/Shanghai date +%F)"
+          cat outputs/paper/last_push.json 2>/dev/null || echo "last_push: none"
+          cat outputs/paper/cloud_health.json 2>/dev/null || true
 
       - name: Commit state & dashboard
         run: |

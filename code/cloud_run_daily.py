@@ -42,6 +42,7 @@ EXIT_PLAN = {
     "S4": "止损3.5ATR / 移动止损8ATR / 动量轮出",
 }
 TP_TXT = {"S1": "移动止损", "S2": "时间止盈(4天)", "S3": "移动止损", "S4": "移动止损(8ATR)"}
+LAST_PUSH = os.path.join(ROOT, "outputs", "paper", "last_push.json")
 REMINDERS_PATH = os.path.join(ROOT, "config", "reminders.json")
 REMINDERS_STATE = os.environ.get("REMINDER_STATE_PATH") or os.path.join(ROOT, "outputs", "paper", "reminders_state.json")
 
@@ -152,6 +153,16 @@ def _load_reminder_state():
         except Exception:
             pass
     return {"delivered": {}}
+
+
+def _read_last_push_date():
+    try:
+        if os.path.exists(LAST_PUSH):
+            with open(LAST_PUSH, "r", encoding="utf-8") as f:
+                return json.load(f).get("date")
+    except Exception:
+        pass
+    return None
 
 
 def process_reminders(push_enabled: bool = True, dry_run: bool = False) -> int:
@@ -334,7 +345,9 @@ def main():
                        data_sources=summary.get("data_sources", []),
                        generated_at=summary["generated_at"],
                        last_cycle_utc=summary.get("last_cycle_utc"),
-                       equity=summary.get("equity")), f, ensure_ascii=False, indent=1)
+                       equity=summary.get("equity"),
+                       push_channel=detect_channel() or None,
+                       last_push_date=_read_last_push_date()), f, ensure_ascii=False, indent=1)
 
     # 因子快照（只观测；写入 outputs/factors/，随每日 commit 回仓库，供 5 周观察期积累）
     try_factor_snapshot()
@@ -349,13 +362,32 @@ def main():
     print(title)
     print(md)
     skip_push = os.environ.get("SKIP_PUSH", "") in ("1", "true", "True")
+    event_name = os.environ.get("GITHUB_EVENT_NAME", "local")
+    force_push = os.environ.get("FORCE_PUSH", "") in ("1", "true", "True")
+    today_cst = datetime.now(CST).date().isoformat()
+    last_push = {}
+    if os.path.exists(LAST_PUSH):
+        try:
+            with open(LAST_PUSH, "r", encoding="utf-8") as f:
+                last_push = json.load(f)
+        except Exception:
+            last_push = {}
+    already_pushed_today = str(last_push.get("date", "")) == today_cst
+    channel = detect_channel()
     if args.dry_run or args.no_push or skip_push:
         if args.dry_run:
             push("（dry-run）" + title, md, dry_run=True)
         else:
             print("[push] 跳过推送（--no-push 或 SKIP_PUSH=1）")
+    elif event_name == "schedule" and already_pushed_today and not force_push:
+        print(f"[push] 今日（{today_cst}）已推送过，跳过重复推送（定时任务去重）")
     else:
         push(title, md)
+        os.makedirs(os.path.dirname(LAST_PUSH), exist_ok=True)
+        with open(LAST_PUSH, "w", encoding="utf-8") as f:
+            json.dump(dict(date=today_cst, channel=channel, at=datetime.now(CST).isoformat(timespec="seconds"),
+                           event=event_name), f, ensure_ascii=False, indent=1)
+        print(f"[push] 今日已推送：channel={channel or 'none'} date={today_cst} event={event_name}")
 
     # 日历提醒（5 周后因子接入、明年 7 月开通 CME/链上数据）——即使电脑关机也能经云端微信收到
     push_enabled = not (args.dry_run or args.no_push or skip_push)
