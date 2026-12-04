@@ -1,0 +1,2 @@
+﻿entry_time,exit_time,strategy,symbol,direction,qty,entry_price,exit_price,notional,leverage,stop,tp,fees,funding,net_pnl,r_multiple,bars_held,reason
+2026-12-03T04:00:00+00:00,2026-12-03T20:00:00+00:00,S2,ETH,-1,4.77157663,1569.293055,1661.15602373,7488.0,8.0,1660.9899247402088,0.0,7.7072,-1.4976,-444.5408,-1.016,4,stop_loss
