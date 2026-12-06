@@ -4,9 +4,9 @@
  "data_sources": [
   "okx"
  ],
- "generated_at": "2026-12-05T16:59:02+08:00",
- "last_cycle_utc": "2026-12-05T08:21:24.872655+00:00",
- "equity": 6014.12,
+ "generated_at": "2026-12-06T15:24:18+08:00",
+ "last_cycle_utc": "2026-12-06T07:24:16.543647+00:00",
+ "equity": 6202.69,
  "push_channel": "serverchan",
  "last_push_date": "2026-12-05"
 }
