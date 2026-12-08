@@ -84,6 +84,51 @@ def fetch_market(symbols: List[str]) -> Dict[str, dict]:
 
 
 # ---------------------------------------------------------------- SVG 图
+
+
+def signal_levels(symbols: List[str]) -> Dict[str, dict]:
+    """计算 S2 4H 的下一个信号触发价位（基于已收盘 4H K 线，前 40 根高低点）。"""
+    import urllib.request
+
+    def candles(sym):
+        url = f"https://www.okx.com/api/v5/market/candles?instId={sym}-USDT&bar=4H&limit=300"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            data = json.loads(r.read().decode())["data"]
+        rows = [x for x in data if x[8] == "1"]
+        rows.sort(key=lambda x: int(x[0]))
+        return pd.DataFrame([dict(high=float(x[2]), low=float(x[3]), close=float(x[4])) for x in rows])
+
+    out = {}
+    try:
+        frames = {s: candles(s) for s in symbols}
+        btc = frames.get("BTC")
+        if btc is None or len(btc) < 120:
+            return {}
+        bull = bool(btc["close"].iloc[-1] > btc["close"].ewm(span=100, adjust=False).mean().iloc[-1])
+        for sym in symbols:
+            df = frames.get(sym)
+            if df is None or len(df) < 60:
+                continue
+            c = df["close"]
+            e20 = c.ewm(span=20, adjust=False).mean().iloc[-1]
+            e60 = c.ewm(span=60, adjust=False).mean().iloc[-1]
+            e100 = c.ewm(span=100, adjust=False).mean().iloc[-1]
+            hi40 = float(df["high"].rolling(40).max().iloc[-1])
+            lo40 = float(df["low"].rolling(40).min().iloc[-1])
+            price = float(c.iloc[-1])
+            trend_up = bool(e20 > e60)
+            out[sym] = dict(price=price, close=price, e20=float(e20), e60=float(e60), e100=float(e100),
+                            trend_up=trend_up, bull=bull,
+                            long_trig=hi40, short_trig=lo40,
+                            long_dist=hi40 / price - 1, short_dist=lo40 / price - 1,
+                            long_ok=bool(trend_up and bull), short_ok=bool((not trend_up) and (not bull)))
+    except Exception as e:  # noqa: BLE001
+        print(f"[dashboard] 信号价位计算失败: {e}")
+        return {}
+    return out
+
+
 def svg_equity_and_dd(eq: pd.DataFrame, width: int = 1180) -> str:
     if eq.empty or len(eq) < 2:
         return '<div class="empty">暂无权益数据（模拟盘运行满 2 个周期后显示）</div>'
@@ -518,6 +563,52 @@ def build() -> str:
     except Exception as e:  # noqa: BLE001
         factor_html = '<div class="panel"><h2>因子面板</h2><div class="empty">因子快照暂不可用：' + escape(str(e)) + '</div></div>'
 
+
+    # ---- 信号图例 + 当前触发价位
+    signal_html = ""
+    try:
+        lv = signal_levels(symbols)
+        if lv:
+            srows = []
+            for sym in symbols:
+                d = lv.get(sym)
+                if not d:
+                    continue
+                live = (mkt.get(sym) or {}).get("last") or d["price"]
+                lp = (d["long_trig"] / live - 1) * 100
+                sp = (d["short_trig"] / live - 1) * 100
+                trend_txt = "多头排列" if d["trend_up"] else "空头排列"
+                filt_txt = "多头市场" if d["bull"] else "空头市场"
+                allow = []
+                if d["long_ok"]:
+                    allow.append("可做多（需 4H 收盘上破多头触发价）")
+                if d["short_ok"]:
+                    allow.append("可做空（需 4H 收盘下破空头触发价）")
+                allow_txt = " / ".join(allow) if allow else "条件不满足，等待"
+                srows.append(
+                    f'<tr><td><b>{escape(sym)}</b></td><td>{live:,.2f}</td>'
+                    f'<td class="{"up" if d["trend_up"] else "down"}">{trend_txt}</td><td>{filt_txt}</td>'
+                    f'<td class="up">{d["long_trig"]:,.0f}<br><span class="tag">距 {lp:+.2f}%</span></td>'
+                    f'<td class="down">{d["short_trig"]:,.0f}<br><span class="tag">距 {sp:+.2f}%</span></td>'
+                    f'<td>{allow_txt}</td></tr>')
+            _now = datetime.now(timezone.utc)
+            _next_ts = (int(_now.timestamp() // 14400) + 1) * 14400
+            nxt4 = datetime.fromtimestamp(_next_ts, tz=timezone.utc)
+            nxt_txt = (nxt4 + timedelta(hours=8)).strftime("%m-%d %H:%M")
+            signal_html = (
+                '<div class="panel"><h2>信号图例 + 当前触发价位（S2 4H · 收盘确认后才算信号）</h2>'
+                '<div style="font-size:12px;line-height:1.8;color:#9aa4b2;margin-bottom:8px">'
+                '<b class="up">多头信号</b>：4H 收盘 &gt; 前 40 根最高价（多头触发价）且 EMA20&gt;EMA60 且 BTC&gt;EMA100；'
+                '<b class="down">空头信号</b>：4H 收盘 &lt; 前 40 根最低价（空头触发价）且 EMA20&lt;EMA60 且 BTC&lt;EMA100。'
+                'S4（1D）：30 日动量排名第一且动量&gt;0，只开多。信号确认后下一根开盘成交；盘中价格穿过不算。'
+                '</div>'
+                '<table><thead><tr><th>币</th><th>现价</th><th>4H 趋势</th><th>大盘过滤</th>'
+                '<th>多头触发价（距现价）</th><th>空头触发价（距现价）</th><th>当前可触发方向</th></tr></thead>'
+                '<tbody>' + "".join(srows) + '</tbody></table>'
+                f'<div class="foot">下次 4H 收盘评估：约 {nxt_txt}（UTC+8）｜数据：OKX 已收盘 4H K 线（前 40 根高低点）+ 实时价</div></div>')
+    except Exception as e:  # noqa: BLE001
+        print(f"[dashboard] 信号面板生成失败: {e}")
+
     html = f'''<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"/>
 <meta http-equiv="refresh" content="600"/>
@@ -551,6 +642,7 @@ td{{padding:6px 8px;border-bottom:1px solid #1c2333;white-space:nowrap}} tr:hove
 <h1>BTC/ETH 主交易 · 4 币种监测 · 量化模拟盘<span class="badge">PAPER 模拟盘</span></h1>
 <div class="sub">交易标的：BTC、ETH（开仓）｜ 参考标的：BNB、OKB、SOL（仅趋势监测，不开仓）· 真实 OKX 行情 + 本地撮合 · 每 4 小时自动更新 · 上次更新：{last_cycle_cst}（UTC+8）｜ 下次计划：{nxt.strftime('%Y-%m-%d %H:%M')}（UTC+8）</div>
 <div class="grid">{''.join(cards)}</div>
+{signal_html}
 <div class="panel"><h2>模拟盘实时权益曲线与回撤（自 2026-12-02 起）</h2>{svg_equity_and_dd(eq)}</div>
 <div class="panel"><h2>回测参考：BTC/ETH 双币档权益曲线（2019–2026，对数轴；用于对照，非实盘收益）</h2>{svg_log_curve(bt_eq)}</div>
 <div class="row">
