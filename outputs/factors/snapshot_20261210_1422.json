@@ -1,0 +1,380 @@
+{
+ "generated_at": "2026-12-10T14:22:32.090793+00:00",
+ "composite": -0.43,
+ "regime": {
+  "state": "强风险规避",
+  "risk_multiplier": 0.35
+ },
+ "weights_total": 100,
+ "factors": [
+  {
+   "key": "fed_policy",
+   "group": "A 宏观货币政策",
+   "name": "美联储政策方向（降息/加息）",
+   "weight": 9,
+   "source": "FRED DFF / Yahoo ^IRX",
+   "frequency": "日",
+   "score": -1.0,
+   "detail": {
+    "value": 4.247000217437744,
+    "change_90d": 0.517,
+    "source": "Yahoo:^IRX"
+   }
+  },
+  {
+   "key": "us10y",
+   "group": "A 宏观货币政策",
+   "name": "10Y 美债收益率（20日变化，反向）",
+   "weight": 4,
+   "source": "FRED DGS10 / Yahoo ^TNX",
+   "frequency": "日",
+   "score": 0.0,
+   "detail": {
+    "value": 4.963,
+    "change_20d_bp": -3.5,
+    "source": "Yahoo:^TNX"
+   }
+  },
+  {
+   "key": "dxy",
+   "group": "A 宏观货币政策",
+   "name": "美元指数 DXY（20日变化，反向）",
+   "weight": 7,
+   "source": "FRED DTWEXBGS / Yahoo DX-Y",
+   "frequency": "日",
+   "score": -1.0,
+   "detail": {
+    "value": 105.12,
+    "change_20d_pct": 2.15,
+    "source": "Yahoo:DX-Y.NYB"
+   }
+  },
+  {
+   "key": "fed_liquidity",
+   "group": "A 宏观货币政策",
+   "name": "美联储流动性（资产负债表+逆回购）",
+   "weight": 5,
+   "source": "FRED WALCL/RRPONTSYD",
+   "frequency": "周",
+   "score": 0.0,
+   "detail": {
+    "error": "The read operation timed out",
+    "note": "FRED 不可达：流动性因子暂记 0（Yahoo 无资产负债表/逆回购数据）"
+   }
+  },
+  {
+   "key": "nasdaq",
+   "group": "B 风险偏好",
+   "name": "纳斯达克 20 日动量",
+   "weight": 7,
+   "source": "FRED NASDAQCOM / Yahoo ^NDX",
+   "frequency": "日",
+   "score": -1.0,
+   "detail": {
+    "value": 26852.4,
+    "change_20d_pct": -3.2,
+    "source": "Yahoo:^NDX"
+   }
+  },
+  {
+   "key": "vix",
+   "group": "B 风险偏好",
+   "name": "VIX 波动率（反向）",
+   "weight": 5,
+   "source": "FRED VIXCLS / Yahoo ^VIX",
+   "frequency": "日",
+   "score": 0.0,
+   "detail": {
+    "value": 21.84,
+    "change_20d": 3.14,
+    "source": "Yahoo:^VIX"
+   }
+  },
+  {
+   "key": "gold",
+   "group": "B 风险偏好",
+   "name": "黄金 20 日动量（避险/贬值交易）",
+   "weight": 1,
+   "source": "Yahoo GC=F",
+   "frequency": "日",
+   "score": 0.0,
+   "detail": {
+    "value": 3793.3,
+    "change_20d_pct": -5.18,
+    "note": "贬值交易 vs 纯避险，方向不同"
+   }
+  },
+  {
+   "key": "btc_nasdaq_corr",
+   "group": "B 风险偏好",
+   "name": "BTC-纳指 30 日相关性（regime 信息）",
+   "weight": 2,
+   "source": "计算",
+   "frequency": "日",
+   "score": 0.0,
+   "detail": {
+    "corr_30d": 0.0,
+    "note": ">0.7 表示宏观主导，可上调宏观权重（动态权重阶段）"
+   }
+  },
+  {
+   "key": "etf_flow",
+   "group": "C 资金流/机构",
+   "name": "美国现货 ETF 净流入（5日累计）",
+   "weight": 8,
+   "source": "Farside",
+   "frequency": "日",
+   "score": 0.0,
+   "detail": {
+    "last_date": "10 Dec 2026",
+    "last_flow_m": 0.0,
+    "cum_3d_m": 595.3,
+    "cum_5d_m": 273.6,
+    "note": "Farside 美国现货 BTC ETF 日度净流（百万美元）"
+   }
+  },
+  {
+   "key": "coinbase_premium",
+   "group": "C 资金流/机构",
+   "name": "Coinbase 溢价（美国机构需求代理）",
+   "weight": 3,
+   "source": "Coinbase vs OKX",
+   "frequency": "实时",
+   "score": -0.5,
+   "detail": {
+    "premium_pct": -0.064,
+    "coinbase": 48341.13,
+    "okx": 48372.2
+   }
+  },
+  {
+   "key": "stablecoin",
+   "group": "C 资金流/机构",
+   "name": "稳定币总供应 7/30 日变化",
+   "weight": 5,
+   "source": "DeFiLlama API",
+   "frequency": "日",
+   "score": 0.25,
+   "detail": {
+    "total_bn": 282.2,
+    "change_7d_pct": 0.227,
+    "change_30d_pct": 0.0
+   }
+  },
+  {
+   "key": "exchange_netflow",
+   "group": "C 资金流/机构",
+   "name": "链上活跃度（交易所净流代理）",
+   "weight": 2,
+   "source": "blockchain.com",
+   "frequency": "日",
+   "score": -0.5,
+   "detail": {
+    "active_addresses": 474402.0,
+    "change_7d_pct": -14.17,
+    "note": "blockchain.com 唯一地址数代理；真实交易所净流需 Glassnode/CryptoQuant"
+   }
+  },
+  {
+   "key": "cme",
+   "group": "C 资金流/机构",
+   "name": "基差（OKX mark-index，CME 待补）",
+   "weight": 2,
+   "source": "OKX mark/index",
+   "frequency": "实时",
+   "score": -0.5,
+   "detail": {
+    "basis_pct": -0.0486,
+    "mark": 48347.8,
+    "index": 48371.3,
+    "note": "OKX 永续基差代理，CME 持仓待补"
+   }
+  },
+  {
+   "key": "funding",
+   "group": "D 衍生品/情绪",
+   "name": "永续资金费率（30日 z-score，极端反向）",
+   "weight": 6,
+   "source": "OKX funding-rate-history",
+   "frequency": "8h",
+   "score": 0.0,
+   "detail": {
+    "last_pct_8h": 0.00063,
+    "annualized_pct": 0.69,
+    "z_30d": -0.46,
+    "samples": 100
+   }
+  },
+  {
+   "key": "oi_change",
+   "group": "D 衍生品/情绪",
+   "name": "未平仓量 7 日变化（价量配合）",
+   "weight": 4,
+   "source": "OKX rubik open-interest-volume",
+   "frequency": "日",
+   "score": 0.5,
+   "detail": {
+    "oi_usd_bn": 2.22,
+    "oi_7d_pct": -24.24,
+    "price_7d_pct": -15.28
+   }
+  },
+  {
+   "key": "long_short",
+   "group": "D 衍生品/情绪",
+   "name": "多空账户比（30日 z-score，极端反向）",
+   "weight": 3,
+   "source": "OKX rubik long-short",
+   "frequency": "日",
+   "score": 0.0,
+   "detail": {
+    "ratio": 2.02,
+    "z_30d": -1.33
+   }
+  },
+  {
+   "key": "fng",
+   "group": "D 衍生品/情绪",
+   "name": "Fear & Greed 恐惧贪婪指数",
+   "weight": 2,
+   "source": "alternative.me API",
+   "frequency": "日",
+   "score": 1.0,
+   "detail": {
+    "value": 5,
+    "classification": "Extreme Fear"
+   }
+  },
+  {
+   "key": "btc_trend",
+   "group": "E 市场结构/技术",
+   "name": "BTC 日线趋势（EMA20/60/200 + ADX）",
+   "weight": 6,
+   "source": "OKX 1D K线",
+   "frequency": "日",
+   "score": -1.0,
+   "detail": {
+    "close": 50578.2,
+    "e20": 55544.31,
+    "e60": 65665.29,
+    "e200": 70783.14,
+    "adx": 52.01
+   }
+  },
+  {
+   "key": "btc_momentum",
+   "group": "E 市场结构/技术",
+   "name": "BTC 20 日动量 / RSI",
+   "weight": 4,
+   "source": "OKX 1D K线",
+   "frequency": "日",
+   "score": -1.0,
+   "detail": {
+    "roc_20d_pct": -19.84,
+    "rsi14": 37.8
+   }
+  },
+  {
+   "key": "volatility",
+   "group": "E 市场结构/技术",
+   "name": "波动率（实现波动比 + DVOL 分位）",
+   "weight": 3,
+   "source": "OKX/Deribit",
+   "frequency": "日",
+   "score": -0.75,
+   "detail": {
+    "vol_20d_ann_pct": 116.4,
+    "vol_90d_ann_pct": 63.7,
+    "ratio": 1.83,
+    "dvol": 69.2,
+    "dvol_pctl": 0.95
+   }
+  },
+  {
+   "key": "breadth",
+   "group": "E 市场结构/技术",
+   "name": "市场广度（站上 EMA50 币种比例）+ BTC 占比",
+   "weight": 2,
+   "source": "本地 20 币日线/CoinGecko",
+   "frequency": "日",
+   "score": -1.0,
+   "detail": {
+    "above_ema50": "0/0",
+    "breadth_pct": 0.0,
+    "btc_dominance": 54.51,
+    "note": "本地 20 币日线（截至最近收盘）"
+   }
+  },
+  {
+   "key": "event_window",
+   "group": "F 事件/地缘/监管",
+   "name": "宏观事件窗口（FOMC/CPI/NFP ±1 天）",
+   "weight": 5,
+   "source": "Fed/BLS 日历",
+   "frequency": "事件",
+   "score": -1.0,
+   "detail": {
+    "events": [
+     "FOMC(2026-12-09)"
+    ],
+    "note": "事件窗口风险系数×0.7，避免事件前新开仓"
+   }
+  },
+  {
+   "key": "geopolitics",
+   "group": "F 事件/地缘/监管",
+   "name": "地缘政治风险（新闻关键词，实验性）",
+   "weight": 3,
+   "source": "Google News RSS",
+   "frequency": "事件",
+   "score": -0.5,
+   "detail": {
+    "neg_hits": 77,
+    "pos_hits": 1,
+    "titles": 60,
+    "note": "Google News RSS 标题关键词，实验性，需人工复核重大事件"
+   }
+  },
+  {
+   "key": "regulation",
+   "group": "F 事件/地缘/监管",
+   "name": "监管事件（新闻关键词，实验性）",
+   "weight": 2,
+   "source": "Google News RSS",
+   "frequency": "事件",
+   "score": -0.5,
+   "detail": {
+    "neg_hits": 43,
+    "pos_hits": 0,
+    "titles": 59,
+    "note": "Google News RSS 标题关键词，实验性，需人工复核重大事件"
+   }
+  }
+ ],
+ "groups": {
+  "A 宏观货币政策": {
+   "weight": 25,
+   "score": -0.64
+  },
+  "B 风险偏好": {
+   "weight": 15,
+   "score": -0.467
+  },
+  "C 资金流/机构": {
+   "weight": 20,
+   "score": -0.113
+  },
+  "D 衍生品/情绪": {
+   "weight": 15,
+   "score": 0.267
+  },
+  "E 市场结构/技术": {
+   "weight": 15,
+   "score": -0.95
+  },
+  "F 事件/地缘/监管": {
+   "weight": 10,
+   "score": -0.75
+  }
+ }
+}
