@@ -12,67 +12,67 @@
   "1d": 2000.0
  },
  "positions": {},
- "last_4h_ts": 1797796800000,
+ "last_4h_ts": 1797811200000,
  "last_1d_ts": 1797696000000,
  "last_funding_ts": 0,
- "cycle_count": 12,
- "last_cycle_utc": "2026-12-21T01:55:27.236322+00:00",
+ "cycle_count": 13,
+ "last_cycle_utc": "2026-12-21T05:27:05.987092+00:00",
  "last_market": {
   "BTC": {
-   "price": 46052.0,
-   "chg24": -2.0936798421661407,
+   "price": 45595.1,
+   "chg24": -1.663489078298086,
    "funding_8h": 2.83204548449e-05,
-   "ts": 1797818131668
+   "ts": 1797830829673
   },
   "ETH": {
-   "price": 1518.66,
-   "chg24": -2.9759014592011357,
+   "price": 1507.46,
+   "chg24": -2.2228276027579374,
    "funding_8h": 5.2859518704e-06,
-   "ts": 1797818131179
+   "ts": 1797830830063
   }
  },
  "peak_equity": 8226.23,
  "watch": [
   {
    "symbol": "BNB",
-   "price": 447.53,
-   "chg24_pct": -1.28,
-   "state_4h": "偏空震荡",
-   "score_4h": -25.0,
-   "state_1d": "强势空头",
-   "score_1d": -60.0,
-   "adx14": 16.2,
-   "atr_pct": 5.53,
-   "rsi14": 56.0,
-   "funding_8h": 4.84569560355e-05,
-   "signal": "无"
-  },
-  {
-   "symbol": "OKB",
-   "price": 79.78,
-   "chg24_pct": -2.56,
+   "price": 444.68,
+   "chg24_pct": -0.95,
    "state_4h": "强势空头",
    "score_4h": -85.0,
    "state_1d": "强势空头",
    "score_1d": -60.0,
-   "adx14": 14.3,
+   "adx14": 15.3,
+   "atr_pct": 5.53,
+   "rsi14": 48.5,
+   "funding_8h": 5.01841550355e-05,
+   "signal": "无"
+  },
+  {
+   "symbol": "OKB",
+   "price": 79.28,
+   "chg24_pct": -2.53,
+   "state_4h": "强势空头",
+   "score_4h": -85.0,
+   "state_1d": "强势空头",
+   "score_1d": -60.0,
+   "adx14": 15.1,
    "atr_pct": 6.24,
-   "rsi14": 49.9,
-   "funding_8h": -0.0001052287835375,
+   "rsi14": 41.9,
+   "funding_8h": 5e-05,
    "signal": "无"
   },
   {
    "symbol": "SOL",
-   "price": 59.01,
-   "chg24_pct": -1.81,
+   "price": 59.05,
+   "chg24_pct": -0.29,
    "state_4h": "偏多震荡",
    "score_4h": 40.0,
    "state_1d": "强势空头",
    "score_1d": -60.0,
-   "adx14": 24.1,
+   "adx14": 23.3,
    "atr_pct": 7.02,
-   "rsi14": 56.9,
-   "funding_8h": 5.47864311493e-05,
+   "rsi14": 53.1,
+   "funding_8h": 0.0001,
    "signal": "无"
   }
  ],
