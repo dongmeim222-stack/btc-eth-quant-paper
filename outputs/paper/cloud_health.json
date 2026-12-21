@@ -1,12 +1,12 @@
 {
- "ok": true,
- "error": null,
+ "ok": false,
+ "error": "ModuleNotFoundError: No module named 'metrics'",
  "data_sources": [
-  "okx"
+  "replay:okx"
  ],
- "generated_at": "2026-12-20T14:14:02+08:00",
- "last_cycle_utc": "2026-12-20T04:52:07.938055+00:00",
- "equity": 5627.44,
+ "generated_at": "2026-12-21T09:51:04+08:00",
+ "last_cycle_utc": "2026-12-21T01:30:55.639516+00:00",
+ "equity": 6104.13,
  "push_channel": "serverchan",
  "last_push_date": "2026-12-20"
 }
