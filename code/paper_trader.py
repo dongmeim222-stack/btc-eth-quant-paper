@@ -487,7 +487,7 @@ def _manage_positions(state: dict, bars4: Dict[str, pd.DataFrame], funding_rates
 
 
 # ---------------------------------------------------------------- 周期主逻辑
-def run_cycle(verbose: bool = True) -> dict:
+def run_cycle_legacy(verbose: bool = True) -> dict:
     os.makedirs(PAPER_DIR, exist_ok=True)
     state = load_state()
 
@@ -703,6 +703,15 @@ def run_cycle(verbose: bool = True) -> dict:
 
 
 # ---------------------------------------------------------------- CLI
+def run_cycle(verbose: bool = True) -> dict:
+    """模拟盘入口：从起点（2026-12-02）回放到当前，避免定时任务延迟导致漏信号。
+
+    实现见 code/paper_replay.py；历史回放/实时状态与回测引擎完全同口径。
+    """
+    from paper_replay import run_replay
+    return run_replay(verbose=verbose)
+
+
 def main():
     ap = argparse.ArgumentParser(description="BTC/ETH 双币 OKX 模拟盘（paper trading）")
     ap.add_argument("--init", action="store_true", help="初始化/重置模拟盘（5000U）")

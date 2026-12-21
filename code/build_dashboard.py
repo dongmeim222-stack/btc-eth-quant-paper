@@ -458,7 +458,9 @@ def build() -> str:
     if len(signals):
         open_keys = set(positions.keys())
         rows = []
-        for _, r in signals.tail(40).iloc[::-1].iterrows():
+        for _, r in signals.tail(80).iloc[::-1].iterrows():
+            if "开" not in str(r.get("action", "")):
+                continue  # 开单记录只列开仓（开多/开空），离场记录见「最新信号」/「已平仓交易」
             note = str(r.get("note", ""))
             qty = _sig_num(note, "qty")
             notional = _sig_num(note, "名义")
