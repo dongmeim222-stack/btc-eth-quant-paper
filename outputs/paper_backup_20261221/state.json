@@ -1,0 +1,82 @@
+{
+ "version": 1,
+ "mode": "paper",
+ "profile": "激进10%双币",
+ "symbols": [
+  "BTC",
+  "ETH"
+ ],
+ "created_at": "2026-12-02T03:23:59.443547+00:00",
+ "cash": {
+  "4h": 4104.132,
+  "1d": 2000.0
+ },
+ "positions": {},
+ "last_4h_ts": 1797796800000,
+ "last_1d_ts": 1797696000000,
+ "last_funding_ts": 0,
+ "cycle_count": 11,
+ "last_cycle_utc": "2026-12-21T01:30:55.639516+00:00",
+ "last_market": {
+  "BTC": {
+   "price": 45932.5,
+   "chg24": -2.247358396203325,
+   "funding_8h": 2.83204548449e-05,
+   "ts": 1797816665268
+  },
+  "ETH": {
+   "price": 1516.69,
+   "chg24": -3.060885349422837,
+   "funding_8h": 5.2859518704e-06,
+   "ts": 1797816665777
+  }
+ },
+ "peak_equity": 8226.23,
+ "watch": [
+  {
+   "symbol": "BNB",
+   "price": 447.24,
+   "chg24_pct": -1.22,
+   "state_4h": "偏空震荡",
+   "score_4h": -25.0,
+   "state_1d": "强势空头",
+   "score_1d": -60.0,
+   "adx14": 16.2,
+   "atr_pct": 5.53,
+   "rsi14": 56.0,
+   "funding_8h": 5.73791862002e-05,
+   "signal": "无"
+  },
+  {
+   "symbol": "OKB",
+   "price": 79.79,
+   "chg24_pct": -2.61,
+   "state_4h": "强势空头",
+   "score_4h": -85.0,
+   "state_1d": "强势空头",
+   "score_1d": -60.0,
+   "adx14": 14.3,
+   "atr_pct": 6.24,
+   "rsi14": 49.9,
+   "funding_8h": -4.84188900692e-05,
+   "signal": "无"
+  },
+  {
+   "symbol": "SOL",
+   "price": 58.75,
+   "chg24_pct": -2.16,
+   "state_4h": "偏多震荡",
+   "score_4h": 40.0,
+   "state_1d": "强势空头",
+   "score_1d": -60.0,
+   "adx14": 24.1,
+   "atr_pct": 7.02,
+   "rsi14": 56.9,
+   "funding_8h": 4.51675574247e-05,
+   "signal": "无"
+  }
+ ],
+ "last_data_sources": [
+  "replay:okx"
+ ]
+}
