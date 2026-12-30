@@ -12,66 +12,66 @@
   "1d": 2000.0
  },
  "positions": {},
- "last_4h_ts": 1798502400000,
+ "last_4h_ts": 1798516800000,
  "last_1d_ts": 1798387200000,
  "last_funding_ts": 0,
- "cycle_count": 38,
- "last_cycle_utc": "2026-12-29T07:37:22.362929+00:00",
+ "cycle_count": 39,
+ "last_cycle_utc": "2026-12-29T08:16:19.375666+00:00",
  "last_market": {
   "BTC": {
-   "price": 48792.2,
-   "chg24": 1.7281963501260211,
-   "funding_8h": 4.39891515076e-05,
-   "ts": 1798529847074
+   "price": 48505.7,
+   "chg24": 1.1091517001017293,
+   "funding_8h": 1.25123222517e-05,
+   "ts": 1798532184263
   },
   "ETH": {
-   "price": 1565.14,
-   "chg24": 2.0639195560453683,
-   "funding_8h": -1.3175425226e-05,
-   "ts": 1798529846668
+   "price": 1553.83,
+   "chg24": 1.5528701301247727,
+   "funding_8h": 5.7085918934e-06,
+   "ts": 1798532184073
   }
  },
  "peak_equity": 8226.23,
  "watch": [
   {
    "symbol": "BNB",
-   "price": 462.34,
-   "chg24_pct": 1.76,
-   "state_4h": "偏多震荡",
-   "score_4h": 40.0,
+   "price": 461.3,
+   "chg24_pct": 1.79,
+   "state_4h": "偏空震荡",
+   "score_4h": -35.0,
    "state_1d": "强势空头",
    "score_1d": -60.0,
-   "adx14": 21.0,
+   "adx14": 19.6,
    "atr_pct": 4.78,
-   "rsi14": 52.7,
-   "funding_8h": 9.0044632294e-05,
+   "rsi14": 48.6,
+   "funding_8h": 8.03897236155e-05,
    "signal": "无"
   },
   {
    "symbol": "OKB",
-   "price": 88.72,
-   "chg24_pct": 6.9,
-   "state_4h": "偏多震荡",
-   "score_4h": 40.0,
+   "price": 88.18,
+   "chg24_pct": 5.85,
+   "state_4h": "强势多头",
+   "score_4h": 50.0,
    "state_1d": "偏空震荡",
    "score_1d": -25.0,
-   "adx14": 22.6,
+   "adx14": 25.1,
    "atr_pct": 4.92,
-   "rsi14": 76.7,
+   "rsi14": 72.1,
    "funding_8h": 5e-05,
-   "signal": "S2多"
+   "signal": "无"
   },
   {
    "symbol": "SOL",
-   "price": 59.98,
-   "chg24_pct": 2.83,
-   "state_4h": "偏多震荡",
-   "score_4h": 25.0,
+   "price": 59.64,
+   "chg24_pct": 2.07,
+   "state_4h": "偏空震荡",
+   "score_4h": -35.0,
    "state_1d": "强势空头",
    "score_1d": -60.0,
-   "adx14": 17.6,
+   "adx14": 17.0,
    "atr_pct": 6.25,
-   "rsi14": 53.6,
+   "rsi14": 48.8,
    "funding_8h": 0.0001,
    "signal": "无"
   }
