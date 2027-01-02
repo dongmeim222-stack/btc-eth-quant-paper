@@ -1,7 +1,7 @@
 {
- "generated_at": "2027-01-02T15:00:21+08:00",
- "last_cycle_utc": "2027-01-02T07:00:14.081395+00:00",
- "cycle_count": 50,
+ "generated_at": "2027-01-02T15:42:02+08:00",
+ "last_cycle_utc": "2027-01-02T07:41:53.153528+00:00",
+ "cycle_count": 51,
  "equity": 4629.68,
  "equity_prev": 4629.68,
  "chg_pct": 0.0,
@@ -17,8 +17,8 @@
  "watch": [
   {
    "symbol": "BNB",
-   "price": 446.5,
-   "chg24_pct": -3.67,
+   "price": 446.02,
+   "chg24_pct": -3.52,
    "state_4h": "偏空震荡",
    "score_4h": -35.0,
    "state_1d": "震荡",
@@ -26,13 +26,13 @@
    "adx14": 18.5,
    "atr_pct": 4.2,
    "rsi14": 35.5,
-   "funding_8h": -0.0001779535207949,
+   "funding_8h": -0.0001606152481854,
    "signal": "无"
   },
   {
    "symbol": "OKB",
-   "price": 86.96,
-   "chg24_pct": -5.0,
+   "price": 86.69,
+   "chg24_pct": -5.58,
    "state_4h": "偏多震荡",
    "score_4h": 40.0,
    "state_1d": "震荡",
@@ -45,8 +45,8 @@
   },
   {
    "symbol": "SOL",
-   "price": 57.47,
-   "chg24_pct": -4.55,
+   "price": 57.38,
+   "chg24_pct": -4.61,
    "state_4h": "偏空震荡",
    "score_4h": -35.0,
    "state_1d": "震荡",
@@ -54,7 +54,7 @@
    "adx14": 17.8,
    "atr_pct": 5.7,
    "rsi14": 38.3,
-   "funding_8h": -5.26882746799e-05,
+   "funding_8h": -4.00970128892e-05,
    "signal": "无"
   }
  ],
