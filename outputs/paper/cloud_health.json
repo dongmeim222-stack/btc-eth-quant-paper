@@ -4,9 +4,9 @@
  "data_sources": [
   "replay:okx"
  ],
- "generated_at": "2027-01-01T16:09:39+08:00",
- "last_cycle_utc": "2027-01-01T08:09:29.305748+00:00",
- "equity": 4815.01,
+ "generated_at": "2027-01-02T13:59:07+08:00",
+ "last_cycle_utc": "2027-01-02T05:58:59.254952+00:00",
+ "equity": 4629.68,
  "push_channel": "serverchan",
  "last_push_date": "2027-01-01"
 }
